@@ -326,7 +326,7 @@ public class Main extends LinearOpMode {
 
         if(Math.abs(webCam.getBearing()) < 0.6) return 0;
 
-        return rotate * 0.45;
+        return rotate * 0.44;
     }
 
     @TeleOp(name="Main TeleOp (BLUE)")
