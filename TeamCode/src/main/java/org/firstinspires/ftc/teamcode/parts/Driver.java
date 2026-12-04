@@ -5,6 +5,8 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -28,8 +30,17 @@ public class Driver {
     public DcMotor intake;
 
     public DcMotorEx outtake;
-    public Servo outtakeIncline;
-    public Servo outtakeBackplate;
+    //public Servo outtakeIncline;
+    //Continuous-rotation turret servo; its angle is estimated from run time, not measured.
+    public CRServo turret;
+    public Servo hood;
+
+    // Calibrate at full power; a continuous servo has no angle feedback.
+    private static final double TURRET_DEGREES_PER_SECOND = 90.0;
+    // Timer and remaining run duration used to stop a commanded turret turn without blocking TeleOp.
+    private final ElapsedTime turretMoveTimer = new ElapsedTime();
+    private double turretMoveDurationSeconds;
+
 
     public Servo servoGate;
 
@@ -90,8 +101,10 @@ public class Driver {
         frontRightMotor =  hardwareMap.dcMotor.get("frontRight");
         backRightMotor =  hardwareMap.dcMotor.get("backRight");
         outtake = hardwareMap.get(DcMotorEx.class, "outtake");
-        outtakeIncline = hardwareMap.get(Servo.class,"incline");
-        outtakeBackplate = hardwareMap.get(Servo.class, "backplate");
+        //outtakeIncline = hardwareMap.get(Servo.class,"incline");
+        // The configured hardware name for the continuous-rotation turret servo.
+        turret = hardwareMap.get(CRServo.class, "turret");
+        hood = hardwareMap.get(Servo.class, "backplate");
         intake = hardwareMap.dcMotor.get("intake");
         positionTracker = new PositionTracker(this, new Vector2(0, 0));
         servoGate = hardwareMap.get(Servo.class, "servoGate");
@@ -135,6 +148,36 @@ public class Driver {
     public void stopOuttake()
     {
         outtake.setPower(0);
+    }
+
+    // Starts a timed turn; positive and negative degrees select opposite servo directions.
+    public void moveTurretByDegrees(double degrees)
+    {
+        if (!Double.isFinite(degrees))
+            throw new IllegalArgumentException("Turret rotation must be a finite number of degrees");
+
+        if (degrees == 0) {
+            stopTurret();
+            return;
+        }
+
+        turretMoveDurationSeconds = Math.abs(degrees) / TURRET_DEGREES_PER_SECOND;
+        turretMoveTimer.reset();
+        turret.setPower(Math.signum(degrees));
+    }
+
+    // Call once per OpMode loop to stop the turret when its estimated turn time has elapsed.
+    public void updateTurret()
+    {
+        if (turretMoveDurationSeconds > 0 && turretMoveTimer.seconds() >= turretMoveDurationSeconds)
+            stopTurret();
+    }
+
+    // Stops the servo and clears any active timed-turn request.
+    public void stopTurret()
+    {
+        turret.setPower(0);
+        turretMoveDurationSeconds = 0;
     }
 
     public void moveTo(double x, double y)
