@@ -29,7 +29,8 @@ public class Driver {
 
     public DcMotor intake;
 
-    public DcMotorEx outtake;
+    public DcMotorEx leftOuttake;
+    public DcMotorEx rightOuttake;
     //public Servo outtakeIncline;
     //Continuous-rotation turret servo; its angle is estimated from run time, not measured.
     public CRServo turret;
@@ -100,7 +101,8 @@ public class Driver {
         backLeftMotor =  hardwareMap.dcMotor.get("backLeft");
         frontRightMotor =  hardwareMap.dcMotor.get("frontRight");
         backRightMotor =  hardwareMap.dcMotor.get("backRight");
-        outtake = hardwareMap.get(DcMotorEx.class, "outtake");
+        leftOuttake = hardwareMap.get(DcMotorEx.class, "leftOuttake");
+        rightOuttake = hardwareMap.get(DcMotorEx.class, "rightOuttake");
         //outtakeIncline = hardwareMap.get(Servo.class,"incline");
         // The configured hardware name for the continuous-rotation turret servo.
         turret = hardwareMap.get(CRServo.class, "turret");
@@ -120,14 +122,14 @@ public class Driver {
         backRightMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
 
         frontLeftMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        outtake.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        leftOuttake.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        leftOuttake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         //backLeftMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         //frontRightMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         backRightMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
 
-        outtake.setVelocityPIDFCoefficients(20,0,0,11.7);
+        leftOuttake.setVelocityPIDFCoefficients(20,0,0,11.7);
         frontLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRightMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -147,7 +149,7 @@ public class Driver {
 
     public void stopOuttake()
     {
-        outtake.setPower(0);
+        leftOuttake.setPower(0);
     }
 
     // Starts a timed turn; positive and negative degrees select opposite servo directions.
