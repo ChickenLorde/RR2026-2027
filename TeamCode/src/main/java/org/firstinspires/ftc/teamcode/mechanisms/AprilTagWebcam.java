@@ -56,7 +56,6 @@ public class AprilTagWebcam {
         builder.enableLiveView(false);
 
         visionPortal = builder.build();
-        visionPortal.resumeStreaming();
 
 
     }

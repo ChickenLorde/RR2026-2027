@@ -139,9 +139,8 @@ public class Main extends LinearOpMode {
             //Each bumper contributes positive power to the intake.
             drive.intake.setPower(((gamepad1.left_bumper && outtakeVelocity > 1200 || gamepad1.left_trigger > 0 ? 1.0 : 0) - (gamepad1.right_bumper ? 1 : 0)));
             double outtakeVelocity = gamepad1.left_bumper || gamepad1.right_trigger > 0 ? outtakeTargetVelocity * absolutePowerPercent : 0;
-            drive.leftOuttake.setVelocity(outtakeVelocity);
-            drive.rightOuttake.setVelocity(-outtakeVelocity);
-
+            drive.leftOuttake.setVelocity(-outtakeVelocity);
+            drive.rightOuttake.setVelocity(outtakeVelocity);
             if(gamepad1.leftStickButtonWasPressed()) {
                 displayDebug = !displayDebug;
             }
