@@ -7,11 +7,11 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 
-@Disabled
 @TeleOp
 public class FlywheelTunerTutorial extends OpMode {
 
-    public DcMotorEx outtake;
+    public DcMotorEx leftOuttake;
+    public DcMotorEx rightOuttake;
 
     double highVelocity = 1600;
     double lowVelocity = 900;
@@ -20,16 +20,23 @@ public class FlywheelTunerTutorial extends OpMode {
     double F = 0;
     double P = 0;
 
-    double[] stepSizes = {10.0, 1.0, 0.1, 0.001, 0.0001};
+    double[] stepSizes = {10.0, 1.0, 0.1, 0.01, 0.001, 0.0001};
     int stepIndex = 1;
 
     public void init(){
-        outtake = hardwareMap.get(DcMotorEx.class, "outtake");
-        outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        outtake.setDirection(DcMotorSimple.Direction.REVERSE);
+        leftOuttake = hardwareMap.get(DcMotorEx.class, "leftOuttake");
+        rightOuttake = hardwareMap.get(DcMotorEx.class, "rightOuttake");
+        leftOuttake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        leftOuttake.setDirection(DcMotorSimple.Direction.REVERSE);
+        rightOuttake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        rightOuttake.setDirection(DcMotorSimple.Direction.FORWARD);
+
+        //P: 13.9980
+        //F: ???
 
         PIDFCoefficients pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
-        outtake.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
+        leftOuttake.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
+        rightOuttake.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
         telemetry.addLine("Init complete");
     }
     public void loop(){
@@ -64,11 +71,13 @@ public class FlywheelTunerTutorial extends OpMode {
         }
         //Set new PIDF coefficients
         PIDFCoefficients pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
-        outtake.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
+        leftOuttake.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
+        rightOuttake.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
 
-        outtake.setVelocity(currentTargetVelocity);
+        leftOuttake.setVelocity(currentTargetVelocity);
+        rightOuttake.setVelocity(currentTargetVelocity);
 
-        double currentVelocity = outtake.getVelocity();
+        double currentVelocity = leftOuttake.getVelocity();
         double error = currentTargetVelocity - currentVelocity;
 
         telemetry.addData("Target Velocity", currentTargetVelocity);

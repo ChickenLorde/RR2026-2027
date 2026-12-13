@@ -1,15 +1,19 @@
 package org.firstinspires.ftc.teamcode.parts;
 
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.PwmControl;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.Utility.Time;
 import org.firstinspires.ftc.teamcode.Utility.Vector2;
 import org.firstinspires.ftc.teamcode.mechanisms.PositionTracker;
@@ -32,20 +36,21 @@ public class Driver {
     public DcMotorEx leftOuttake;
     public DcMotorEx rightOuttake;
     //public Servo outtakeIncline;
-    //Continuous-rotation turret servo; its angle is estimated from run time, not measured.
-    public CRServo turret;
+    //public CRServo turret;
+    public Servo turretAngular;
+
+    public GoBildaPinpointDriver pinpoint;
     public Servo hood;
 
-    // Calibrate at full power; a continuous servo has no angle feedback.
-    private static final double TURRET_DEGREES_PER_SECOND = 90.0;
-    // Timer and remaining run duration used to stop a commanded turret turn without blocking TeleOp.
+    // Calibrate this full-power speed for the turret mechanism.
+    private static final double TURRET_DEGREES_PER_SECOND = 30.0;
     private final ElapsedTime turretMoveTimer = new ElapsedTime();
     private double turretMoveDurationSeconds;
 
 
     public Servo servoGate;
 
-    public Servo flowerLeft, flowerRight;
+    public Servo flowerArm;
 
     public double Kp, Ki, Kd;
 
@@ -76,9 +81,6 @@ public class Driver {
 
         return radians;
     }
-
-
-
     Telemetry telemetry;
     IMU imu;
     public Driver(HardwareMap hardwareMap, Telemetry telemetry) {
@@ -103,31 +105,39 @@ public class Driver {
         backRightMotor =  hardwareMap.dcMotor.get("backRight");
         leftOuttake = hardwareMap.get(DcMotorEx.class, "leftOuttake");
         rightOuttake = hardwareMap.get(DcMotorEx.class, "rightOuttake");
+
+        pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+        pinpoint.setOffsets(-4, 7.5, DistanceUnit.INCH);
+        pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+        pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.REVERSED, GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        relocalizePinpoint();
+
         //outtakeIncline = hardwareMap.get(Servo.class,"incline");
-        // The configured hardware name for the continuous-rotation turret servo.
-        turret = hardwareMap.get(CRServo.class, "turret");
-        hood = hardwareMap.get(Servo.class, "backplate");
+        //turret = hardwareMap.get(CRServo.class, "turret");
+        turretAngular = hardwareMap.get(Servo.class, "turretAngular");
+        turretAngular.scaleRange(0.0, 1.0);
+
+        //stopTurret();
+        hood = hardwareMap.get(Servo.class, "hood");
         intake = hardwareMap.dcMotor.get("intake");
         positionTracker = new PositionTracker(this, new Vector2(0, 0));
         servoGate = hardwareMap.get(Servo.class, "servoGate");
-
+        flowerArm = hardwareMap.get(Servo.class, "flowerArm");
+        flowerArm.setDirection(Servo.Direction.FORWARD);
 
         Kp = 1.5;
         Ki = 0;
         Kd = 0;
 
-        frontLeftMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        //backLeftMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        //frontRightMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        backRightMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        frontLeftMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        backLeftMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        frontRightMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        backRightMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
-        frontLeftMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         leftOuttake.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         leftOuttake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         //backLeftMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         //frontRightMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        backRightMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-
 
         leftOuttake.setVelocityPIDFCoefficients(20,0,0,11.7);
         frontLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -147,49 +157,16 @@ public class Driver {
 
             }
 
-    public void stopOuttake()
-    {
-        leftOuttake.setPower(0);
+    public void relocalizePinpoint() {
+        pinpoint.resetPosAndIMU();
     }
 
-    // Starts a timed turn; positive and negative degrees select opposite servo directions.
-    public void moveTurretByDegrees(double degrees)
-    {
-        if (!Double.isFinite(degrees))
-            throw new IllegalArgumentException("Turret rotation must be a finite number of degrees");
+    public double getOffsetAngleError(double xInches, double yInches) {
+        double angle = pinpoint.getHeading(AngleUnit.RADIANS);
+        double targetAngle = Math.atan2(yInches - pinpoint.getPosY(DistanceUnit.INCH), xInches - pinpoint.getPosX(DistanceUnit.INCH));
 
-        if (degrees == 0) {
-            stopTurret();
-            return;
-        }
-
-        turretMoveDurationSeconds = Math.abs(degrees) / TURRET_DEGREES_PER_SECOND;
-        turretMoveTimer.reset();
-        turret.setPower(Math.signum(degrees));
-    }
-
-    // Call once per OpMode loop to stop the turret when its estimated turn time has elapsed.
-    public void updateTurret()
-    {
-        if (turretMoveDurationSeconds > 0 && turretMoveTimer.seconds() >= turretMoveDurationSeconds)
-            stopTurret();
-    }
-
-    // Stops the servo and clears any active timed-turn request.
-    public void stopTurret()
-    {
-        turret.setPower(0);
-        turretMoveDurationSeconds = 0;
-    }
-
-    public void moveTo(double x, double y)
-    {
-           double direction = Math.atan2(y-positionTracker.getY(),x-positionTracker.getX());
-
-           turnTo(direction, false);
-           int distance = (int)Math.sqrt(Math.pow(x - positionTracker.getX(), 2) + Math.pow(y - positionTracker.getY(), 2));
-           move(distance,1);
-
+        double error = AngleUnit.normalizeRadians(targetAngle - angle);
+        return -error;
     }
 
     public void easePower(DcMotor motor, double power, double deltaTime)
@@ -199,154 +176,6 @@ public class Driver {
 
         if(Math.abs(motor.getPower() - power) < 0.05) motor.setPower(power);
     }
-
-    public void turnTo(double degrees, boolean updateTelemetry)
-    {
-        while(Math.abs(degrees - positionTracker.getDirection()) > 5)
-        {
-            double power = (positionTracker.getDirection() < degrees) ? -1.0 : 1.0;
-                frontLeftMotor.setPower(-power);
-                frontRightMotor.setPower(power);
-                backLeftMotor.setPower(-power);
-                backRightMotor.setPower(power);
-                positionTracker.updateDirection();
-                positionTracker.updatePosition();
-
-            if(updateTelemetry)
-            {
-
-                telemetry.addData("Angle",positionTracker.getDirection());
-                telemetry.update();
-            }
-        }
-
-
-    }
-    public void turnTo(double degrees)
-    {
-        while(Math.abs(degrees - positionTracker.getDirection()) > 5)
-        {
-            double power = (positionTracker.getDirection() < degrees) ? 0.5 : -0.5;
-            frontLeftMotor.setPower(-power);
-            frontRightMotor.setPower(power);
-            backLeftMotor.setPower(-power);
-            backRightMotor.setPower(power);
-            positionTracker.updateDirection();
-            positionTracker.updatePosition();
-        }
-    }
-    public void move(int ticks, double power)
-    {
-
-        double startDistance = getDistance();
-        PidControl pid1 = new PidControl(Kp, Ki, Kd);
-
-        pid1.setTarget(ticks);
-        double distance = Double.MAX_VALUE;
-        Time time = new Time();
-        while(Math.abs(ticks-distance) > 6)
-        {
-            time.update();
-            distance = getDistance() - startDistance;
-
-            double power1 = -pid1.calculate(distance);
-
-            easePower(frontLeftMotor,power1 * 0.001 * power,time.getDeltaTime());
-            easePower(frontRightMotor,power1 * 0.001 * power,time.getDeltaTime());
-            easePower(backLeftMotor,power1 * 0.001 * power,time.getDeltaTime());
-            easePower(backRightMotor,power1 * 0.001 * power,time.getDeltaTime());
-            /*frontLeftMotor.setPower(power1 * 0.001 * power);
-            frontRightMotor.setPower(power1 * 0.001 * power);
-            backLeftMotor.setPower(power1 * 0.001 * power);
-            backRightMotor.setPower(power1 * 0.001 * power);*/
-
-            positionTracker.updatePosition();
-            positionTracker.updateDirection();
-
-            telemetry.addData("Target Distance",ticks);
-            telemetry.addData("Distance",getDistance());
-            telemetry.addData("Difference",Math.abs(ticks-distance));
-            telemetry.addData("PID",power1);
-            telemetry.update();
-        }
-        frontLeftMotor.setPower(0);
-        frontRightMotor.setPower(0);
-        backLeftMotor.setPower(0);
-        backRightMotor.setPower(0);
-    }
-
-    public void turn(int ticks)
-    {
-
-        double startDistance = getDistance();
-        PidControl pid1 = new PidControl(Kp, Ki, Kd);
-
-        pid1.setTarget(ticks);
-        double distance = Double.MAX_VALUE;
-        while(Math.abs(ticks-distance) > 4)
-        {
-            distance = getTurnDistance();
-            double power1 = -pid1.calculate(distance);
-            frontLeftMotor.setPower(power1 * -0.001);
-            frontRightMotor.setPower(power1 * 0.001);
-            backLeftMotor.setPower(power1 * -0.001);
-            backRightMotor.setPower(power1 * 0.001);
-            positionTracker.updatePosition();
-            positionTracker.updateDirection();
-
-            telemetry.clearAll();
-            telemetry.addData("Target Distance",ticks);
-            telemetry.addData("Distance",getTurnDistance());
-            telemetry.addData("Difference",Math.abs(ticks-distance));
-            telemetry.addData("PID",power1);
-            telemetry.update();
-        }
-        frontLeftMotor.setPower(0);
-        frontRightMotor.setPower(0);
-        backLeftMotor.setPower(0);
-        backRightMotor.setPower(0);
-    }
-
-    public void moveTest(int ticks)
-    {
-        double startDistance = getDistance();
-        double delta = Double.MAX_VALUE;
-        double speed = 0.4;
-
-        double difference = Double.MAX_VALUE;
-        while(difference > 80)
-        {
-            delta = getDistance() - startDistance;
-            double currentSpeed = (delta >= 0 ? -speed : speed);
-
-            frontLeftMotor.setPower(currentSpeed);
-            frontRightMotor.setPower(currentSpeed);
-            backLeftMotor.setPower(currentSpeed);
-            backRightMotor.setPower(currentSpeed);
-
-            difference = Math.abs(ticks - delta);
-
-            telemetry.addData("Delta",delta);
-            telemetry.addData("Difference",difference);
-            telemetry.update();
-
-        }
-    }
-
-    public void forwardNoPID(int ticks)
-    {
-
-    }
-    public double getDistance()
-    {
-        return (-frontLeftMotor.getCurrentPosition() - backRightMotor.getCurrentPosition()) / 2.0;
-    }
-
-    public double getTurnDistance()
-    {
-        return (2 * frontLeftMotor.getCurrentPosition() -  2 * backRightMotor.getCurrentPosition()) / 4.0;
-    }
-
     public double getFrontLeftDistance()
     {
         return -frontLeftMotor.getCurrentPosition();
@@ -355,17 +184,6 @@ public class Driver {
     public double getBackRightDistance()
     {
         return -backRightMotor.getCurrentPosition();
-    }
-
-    public double ticksToMeters(int ticks)
-    {
-        return ticks/ticksPerMeter;
-    }
-    public void addTelemetry()
-    {
-        telemetry.addData("Left Power",frontLeftMotor.getPower());
-        telemetry.addData("Left Power",frontRightMotor.getPower());
-        telemetry.update();
     }
 
     public double[] robotToFieldCentric(double vxRobot, double vyRobot, double cur_angle_degrees)
@@ -386,4 +204,9 @@ public class Driver {
         backLeftMotor.setPower(0);
         backRightMotor.setPower(0);
     }
+
+    /*public void updateTurret() {
+        if (turretMoveDurationSeconds > 0 && turretMoveTimer.seconds() >= turretMoveDurationSeconds)
+            stopTurret();
+    }*/
 }

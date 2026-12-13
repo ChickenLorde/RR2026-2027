@@ -21,13 +21,14 @@ public class DriveRightAuto extends LinearOpMode {
         waitForStart();
         time.resetTime();
 
+        double x_speed = 1;
+        double y_speed = 0;
+
         try {
             while (opModeIsActive() && !isStopRequested()) {
                 time.update();
 
                 if(time.getTime() < startDelay) continue;
-
-                double x_speed = 1;
 
                 double curAngle = drive.GetYawRadians();
                 //drive.positionTracker.getDirection();
@@ -41,17 +42,21 @@ public class DriveRightAuto extends LinearOpMode {
                 double motorPower = 0.7; //Fixed max power scale
                 double denominator = Math.max(Math.abs(x_speed), 1); //Scales powers so none exceed 1
                 //Per-wheel power before the power multiplier
-                double frontLeftPower = (x_speed) / denominator * motorPower;
-                double backLeftPower = (-x_speed) / denominator * motorPower;
-                double frontRightPower = (-x_speed) / denominator * motorPower;
-                double backRightPower = (x_speed) / denominator * motorPower;
+                double frontLeftPower = (y_speed + x_speed) / denominator * motorPower;
+                double backLeftPower = (y_speed - x_speed) / denominator * motorPower;
+                double frontRightPower = (y_speed - x_speed) / denominator * motorPower;
+                double backRightPower = (y_speed + x_speed) / denominator * motorPower;
 
                 drive.frontLeftMotor.setPower(frontLeftPower);
                 drive.frontRightMotor.setPower(frontRightPower);
                 drive.backLeftMotor.setPower(backLeftPower);
                 drive.backRightMotor.setPower(backRightPower);
 
-                if (time.getTime() > startDelay + 0.43) {
+                if(time.getTime() > 0.43) {
+                    y_speed = 1;
+                    x_speed = 0;
+                }
+                if (time.getTime() > startDelay + 0.5) {
                     drive.resetPower();
                     break;
                 }
