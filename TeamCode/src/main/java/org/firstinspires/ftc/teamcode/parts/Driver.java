@@ -35,9 +35,10 @@ public class Driver {
 
     public DcMotorEx leftOuttake;
     public DcMotorEx rightOuttake;
+    public DcMotor turretEncoder;
     //public Servo outtakeIncline;
     //public CRServo turret;
-    public Servo turretAngular;
+    public CRServo turretAngular;
 
     public GoBildaPinpointDriver pinpoint;
     public Servo hood;
@@ -105,6 +106,8 @@ public class Driver {
         backRightMotor =  hardwareMap.dcMotor.get("backRight");
         leftOuttake = hardwareMap.get(DcMotorEx.class, "leftOuttake");
         rightOuttake = hardwareMap.get(DcMotorEx.class, "rightOuttake");
+        // The separate encoder port must be configured with this name in the Robot Controller.
+        turretEncoder = hardwareMap.dcMotor.get("frontLeft");
 
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpoint.setOffsets(-4, 7.5, DistanceUnit.INCH);
@@ -114,8 +117,10 @@ public class Driver {
 
         //outtakeIncline = hardwareMap.get(Servo.class,"incline");
         //turret = hardwareMap.get(CRServo.class, "turret");
-        turretAngular = hardwareMap.get(Servo.class, "turretAngular");
-        turretAngular.scaleRange(0.0, 1.0);
+        turretAngular = hardwareMap.get(CRServo.class, "turretAngular");
+        turretAngular.setDirection(DcMotorSimple.Direction.FORWARD);
+        turretEncoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+
 
         //stopTurret();
         hood = hardwareMap.get(Servo.class, "hood");

@@ -134,7 +134,8 @@ public class Main extends LinearOpMode {
             telemetry.update();*/
         }
 
-        drive.turretAngular.setPosition(0.5);
+        drive.turretAngular.setPower(0);
+        turretZeroTicks = drive.turretEncoder.getCurrentPosition();
         flowersDown = false;
         prevA = false;
 
