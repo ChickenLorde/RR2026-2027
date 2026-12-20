@@ -135,7 +135,6 @@ public class Main extends LinearOpMode {
         }
 
         drive.turretAngular.setPower(0);
-        turretZeroTicks = drive.turretEncoder.getCurrentPosition();
         flowersDown = false;
         prevA = false;
 
@@ -298,7 +297,7 @@ public class Main extends LinearOpMode {
                 if(aimMode == AimMode.HIVE) {
                     telemetry.addLine(String.format(Locale.ROOT, "Turret Target X (in): %.2f, Y (in): %.2f",turretTargetXPos, turretTargetYPos));
                 }
-                telemetry.addData("Turret Position", drive.turretAngular.getPosition());
+                //telemetry.addData("Turret Position", drive.turretAngular.getPosition());
                 //telemetry.addData("Last Bearing", webCam.getBearing());
                 //telemetry.addData("Cam FPS", webCam.getFps());
                 /*if (drive.intake.getPower() > 0.1 || colorSensorUpdateTimer > 0.33)
@@ -315,6 +314,7 @@ public class Main extends LinearOpMode {
                 telemetry.addLine("B: (Intake Mode: Nectar)");
                 telemetry.addLine("X: (Toggle Flower Ramp)");
                 telemetry.addLine("Left Bumper: (Intake & Outtake)");
+
                 telemetry.addLine("Left Trigger: (Intake)");
                 telemetry.addLine("Right Trigger: (Outtake)");
                 telemetry.addLine("Right Bumper: (Intake Reverse)");
@@ -348,13 +348,10 @@ public class Main extends LinearOpMode {
         else intakeMode = IntakeMode.POLLEN;
     }
 
-
-
-
     private double hiveAimMode() {
         hiveAimPid.setTarget(0);
-        //double rotate = hiveAimPid.calculate(drive.getOffsetAngleError(turretTargetXPos, turretTargetYPos));
-        double rotate = hiveAimPid.calculate(webCam.getBearing());
+        double rotate = hiveAimPid.calculate(drive.getOffsetAngleError(turretTargetXPos, turretTargetYPos));
+        //double rotate = hiveAimPid.calculate(webCam.getBearing());
 
 
         double maxPower = (intakeMode == IntakeMode.NECTAR ? 1800 : 1720);
@@ -369,7 +366,7 @@ public class Main extends LinearOpMode {
             lastBackplateIncrement = (int)currentIncline;
         }
 
-        drive.turretAngular.setPosition(webCam.getBearing() / 90.0 + 0.5);
+        //drive.turretAngular.setPosition(webCam.getBearing() / 90.0 + 0.5);
 
         if(Math.abs(webCam.getBearing()) < 0.4) return 0;
 
