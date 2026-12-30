@@ -2,13 +2,11 @@ package org.firstinspires.ftc.teamcode.teleop;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.Utility.Time;
 
-import org.firstinspires.ftc.teamcode.mechanisms.AprilTagWebcam;
 import org.firstinspires.ftc.teamcode.mechanisms.ColorSensor;
 import org.firstinspires.ftc.teamcode.parts.Driver;
 import org.firstinspires.ftc.teamcode.subsystems.PidControl;
@@ -46,7 +44,8 @@ public class Main extends LinearOpMode {
     boolean prevX = false; //Previous X state, used to detect a new press
     boolean flowersDown = false; //Current flower target; starts raised
 
-    double outtakeTargetVelocity = 1700;
+    double transferTargetPower = 0.30;
+    double turretTargetVelocity = 1500;
     boolean wasLeftDPadPressed = false;
     boolean wasRightDPadPressed = false;
 
@@ -97,7 +96,7 @@ public class Main extends LinearOpMode {
     PidControl hiveAimPid = new PidControl(0.06, 0, 0.0);
 
 
-    public AprilTagWebcam webCam = new AprilTagWebcam();
+    //public AprilTagWebcam webCam = new AprilTagWebcam();
     public ColorSensor colorSensor = new ColorSensor();
 
     private double colorSensorUpdateTimer;
@@ -134,9 +133,12 @@ public class Main extends LinearOpMode {
             telemetry.update();*/
         }
 
-        drive.turretAngular.setPower(0);
+        drive.turret.setPower(0);
         flowersDown = false;
         prevA = false;
+
+        //Left bumpoer: intake, left trigger: transfer + flywheel, right bumper: transfer
+
 
         try {
         while(opModeIsActive())
@@ -145,12 +147,14 @@ public class Main extends LinearOpMode {
             time.update();
             //drive.updateTurret();
             colorSensorUpdateTimer += time.getDeltaTime();
-            //Each bumper contributes positive power to the intake.
-            drive.intake.setPower(((gamepad1.left_bumper && outtakeVelocity > 1200 || gamepad1.left_trigger > 0 ? 1.0 : 0) - (gamepad1.right_bumper ? 1 : 0)));
-            double outtakeVelocity = gamepad1.left_bumper || gamepad1.right_trigger > 0 ? outtakeTargetVelocity * absolutePowerPercent : 0;
-            if(gamepad1.right_stick_button) outtakeVelocity = -outtakeTargetVelocity;
-            drive.leftOuttake.setVelocity(-outtakeVelocity);
-            drive.rightOuttake.setVelocity(outtakeVelocity);
+            //Each bumper contributes posi tive power to the intake.
+            drive.intake.setPower((gamepad1.left_bumper ? 1 : 0) - (gamepad1.right_trigger > 0.2 ? 1 : 0));
+            double transferPower = (gamepad1.left_trigger > 0.2 || gamepad1.right_bumper ? 1 : 0) - gamepad1.right_trigger > 0.2 ? 1 : 0;
+            double turretPower = gamepad1.left_trigger > 0.2 ? turretTargetVelocity : 0;
+            //if(gamepad1.right_stick_button) transferPower = -transferTargetPower;
+            drive.leftOuttake.setPower(-transferPower);
+            drive.rightOuttake.setPower(transferPower);
+            drive.turretOuttake.setVelocity(turretPower);
             if(gamepad1.leftStickButtonWasPressed()) {
                 displayDebug = !displayDebug;
             }
@@ -268,16 +272,18 @@ public class Main extends LinearOpMode {
 
                 //Estimate outtake encoder speed from the change in ticks since the last loop.
                 int outtakeTicks = drive.leftOuttake.getCurrentPosition();
-                outtakeVelocity = (outtakeTicks - prevOuttakeTicks) / time.getDeltaTime();
+                transferPower = (outtakeTicks - prevOuttakeTicks) / time.getDeltaTime();
                 prevOuttakeTicks = outtakeTicks;
             //endregion
+
+            //drive.turret.setPower(0.3);
 
             if(displayDebug) {
                 telemetry.addData("Alliance",alliance.toString());
                 telemetry.addLine(String.format(Locale.ROOT,"X (in): %.2f, Y (in): %.2f, Heading (deg): %.2f",drive.pinpoint.getPosX(DistanceUnit.INCH), drive.pinpoint.getPosY(DistanceUnit.INCH), drive.pinpoint.getHeading(AngleUnit.DEGREES)));
                 //Driver Station telemetry
                 telemetry.addData("Wheel Motor Power", power);
-                telemetry.addData("Outtake Power", outtakeTargetVelocity);
+                telemetry.addData("Outtake Power", transferTargetPower);
                 telemetry.addData("Absolute Outtake Power Percent", absolutePowerPercent);
                 /*telemetry.addData("Outtake Power: ", drive.outtake.getPower());
                 //telemetry.addData("Outtake ticks: ", outtakeTicks);
@@ -302,7 +308,6 @@ public class Main extends LinearOpMode {
                 //telemetry.addData("Cam FPS", webCam.getFps());
                 /*if (drive.intake.getPower() > 0.1 || colorSensorUpdateTimer > 0.33)
                     updateColorSensor();*/
-                colorSensor.updateTelemetry();
                 updateWebcam();
             } else {
                 telemetry.addData("Aim Mode", aimMode);
@@ -333,13 +338,13 @@ public class Main extends LinearOpMode {
     }
 
     private void initializeMechanisms() {
-        webCam.init(hardwareMap, telemetry);
-        colorSensor.init(hardwareMap, telemetry);
+        //webCam.init(hardwareMap, telemetry);
+        //colorSensor.init(hardwareMap, telemetry);
     }
 
     private void updateWebcam() {
-        webCam.update();
-        webCam.displayAllDetectionTelemetry(alliance);
+        //webCam.update();
+        //webCam.displayAllDetectionTelemetry(alliance);
     }
     private void updateColorSensor() {
         colorSensorUpdateTimer = 0;
@@ -349,7 +354,7 @@ public class Main extends LinearOpMode {
     }
 
     private double hiveAimMode() {
-        hiveAimPid.setTarget(0);
+        /*hiveAimPid.setTarget(0);
         double rotate = hiveAimPid.calculate(drive.getOffsetAngleError(turretTargetXPos, turretTargetYPos));
         //double rotate = hiveAimPid.calculate(webCam.getBearing());
 
@@ -371,7 +376,8 @@ public class Main extends LinearOpMode {
         if(Math.abs(webCam.getBearing()) < 0.4) return 0;
 
         return rotate * 0.44;
-        //return rotate;
+        //return rotate;*/
+        return 0;
     }
 
     @TeleOp(name="Main TeleOp (BLUE)")

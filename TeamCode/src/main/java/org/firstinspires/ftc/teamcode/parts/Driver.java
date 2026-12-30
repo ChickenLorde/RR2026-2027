@@ -7,18 +7,13 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.PwmControl;
-import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.teamcode.Utility.Time;
 import org.firstinspires.ftc.teamcode.Utility.Vector2;
 import org.firstinspires.ftc.teamcode.mechanisms.PositionTracker;
-
-import org.firstinspires.ftc.teamcode.subsystems.PidControl;
 
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -33,12 +28,13 @@ public class Driver {
 
     public DcMotor intake;
 
-    public DcMotorEx leftOuttake;
-    public DcMotorEx rightOuttake;
+    public DcMotor leftOuttake;
+    public DcMotor rightOuttake;
+    public DcMotorEx turretOuttake;
     public DcMotor turretEncoder;
     //public Servo outtakeIncline;
     //public CRServo turret;
-    public CRServo turretAngular;
+    public CRServo turret;
 
     public GoBildaPinpointDriver pinpoint;
     public Servo hood;
@@ -104,8 +100,9 @@ public class Driver {
         backLeftMotor =  hardwareMap.dcMotor.get("backLeft");
         frontRightMotor =  hardwareMap.dcMotor.get("frontRight");
         backRightMotor =  hardwareMap.dcMotor.get("backRight");
-        leftOuttake = hardwareMap.get(DcMotorEx.class, "leftOuttake");
-        rightOuttake = hardwareMap.get(DcMotorEx.class, "rightOuttake");
+        leftOuttake = hardwareMap.get(DcMotor.class, "leftOuttake");
+        rightOuttake = hardwareMap.get(DcMotor.class, "rightOuttake");
+        turretOuttake = hardwareMap.get(DcMotorEx.class, "turretOuttake");
         // The separate encoder port must be configured with this name in the Robot Controller.
         turretEncoder = hardwareMap.dcMotor.get("frontLeft");
 
@@ -117,12 +114,12 @@ public class Driver {
 
         //outtakeIncline = hardwareMap.get(Servo.class,"incline");
         //turret = hardwareMap.get(CRServo.class, "turret");
-        turretAngular = hardwareMap.get(CRServo.class, "turretAngular");
-        turretAngular.setDirection(DcMotorSimple.Direction.FORWARD);
+        turret = hardwareMap.get(CRServo.class, "turret");
+        turret.setDirection(DcMotorSimple.Direction.FORWARD);
         turretEncoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
 
-        //stopTurret();
+        //stopTurret();0
         hood = hardwareMap.get(Servo.class, "hood");
         intake = hardwareMap.dcMotor.get("intake");
         positionTracker = new PositionTracker(this, new Vector2(0, 0));
@@ -139,12 +136,16 @@ public class Driver {
         frontRightMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         backRightMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
-        leftOuttake.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        leftOuttake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        leftOuttake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        rightOuttake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        turretOuttake.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        turretOuttake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+
         //backLeftMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         //frontRightMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        leftOuttake.setVelocityPIDFCoefficients(20,0,0,11.7);
+        turretOuttake.setVelocityPIDFCoefficients(20,0,0,11.7);
         frontLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRightMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
