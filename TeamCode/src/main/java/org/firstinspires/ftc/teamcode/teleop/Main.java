@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.teleop;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -103,13 +104,20 @@ public class Main extends LinearOpMode {
     private boolean displayDebug = true;
 
     private double absolutePowerPercent = 1;
-
     public double turretPositionDebug = 0;
+
+    final double RED_HIVE_X = 3.5;
+    final double RED_HIVE_CLOSE_Y = 42.69;
+    final double RED_HIVE_FAR_Y = 83.5;
+
+    //22000 ticks = 1 rev of turret
 
     public void runOpMode() throws InterruptedException {
 
         //Driver holds the motors, servos and position tracker; map the flower servos separately
         drive = new Driver(hardwareMap, telemetry);
+        PidControl pid = new PidControl(1,0,0);
+        double lastTargetY = 0;
 
         initializeMechanisms();
 
@@ -143,18 +151,18 @@ public class Main extends LinearOpMode {
         try {
         while(opModeIsActive())
         {
-
+            //drive.turret.setPower(gamepad1.dpad_up ? 0.15 : 0);
             time.update();
             //drive.updateTurret();
             colorSensorUpdateTimer += time.getDeltaTime();
-            //Each bumper contributes posi tive power to the intake.
+            //Each bumper contributes positive power to the intake.
             drive.intake.setPower((gamepad1.left_bumper ? 1 : 0) - (gamepad1.right_trigger > 0.2 ? 1 : 0));
-            double transferPower = (gamepad1.left_trigger > 0.2 || gamepad1.right_bumper ? 1 : 0) - gamepad1.right_trigger > 0.2 ? 1 : 0;
+            double transferPower = (gamepad1.left_trigger > 0.2 || gamepad1.right_bumper ? 0.25 : 0) - gamepad1.right_trigger > 0.2 ? 0.25 : 0;
             double turretPower = gamepad1.left_trigger > 0.2 ? turretTargetVelocity : 0;
             //if(gamepad1.right_stick_button) transferPower = -transferTargetPower;
             drive.leftOuttake.setPower(-transferPower);
             drive.rightOuttake.setPower(transferPower);
-            drive.turretOuttake.setVelocity(turretPower);
+            //drive.turretOuttake.setVelocity(turretPower);
             if(gamepad1.leftStickButtonWasPressed()) {
                 displayDebug = !displayDebug;
             }
@@ -233,7 +241,16 @@ public class Main extends LinearOpMode {
                         /*drive.turret.setPower(3);
                     if(gamepad1.dpad_right)
                         drive.turret.setPower(-3);*/
-                    rot = hiveAimMode();
+
+                    double distanceClose = Math.sqrt(Math.pow(RED_HIVE_X - drive.pinpoint.getPosX(DistanceUnit.INCH), 2) + Math.pow(RED_HIVE_CLOSE_Y - drive.pinpoint.getPosY(DistanceUnit.INCH), 2));
+                    double distanceFar = Math.sqrt(Math.pow(RED_HIVE_X - drive.pinpoint.getPosX(DistanceUnit.INCH), 2) + Math.pow(RED_HIVE_FAR_Y - drive.pinpoint.getPosY(DistanceUnit.INCH), 2));
+
+                    double targetY = distanceClose < distanceFar ? RED_HIVE_CLOSE_Y : RED_HIVE_FAR_Y;
+                    if(lastTargetY != targetY) {
+                        lastTargetY = targetY;
+                        pid.reset();
+                    }
+                    drive.turret.setPower(Range.clip(hiveAimMode(pid, RED_HIVE_X, targetY), -0.4, 0.4));
                     //drive.turretAngular.setPosition((drive.turretAngular.getPosition() + headingError) % 360);
                 }
             //drive.turretAngular.setPosition(0.5);
@@ -296,10 +313,13 @@ public class Main extends LinearOpMode {
                 telemetry.addData("Backplate commanded angle (degrees)",inclineServoPosition);
                 telemetry.addData("Flowers", flowersDown ? "Down" : "Up");
                 telemetry.addData("Aim Mode", aimMode);
-                telemetry.addData("Heading error (deg)", Math.toDegrees(drive.getOffsetAngleError(0, 0)));
+                telemetry.addData("Heading error (deg)", Math.toDegrees(drive.getTurretOffsetAngleError(0, 0)));
+                telemetry.addData("Turret Position", drive.turretEncoder.getCurrentPosition());
+                telemetry.addData("Turret Direction", AngleUnit.normalizeDegrees(drive.turretEncoder.getCurrentPosition() / 21900.0 * 360));
                 //telemetry.addData("rot", headingError);
                 telemetry.addData("Hood pos", drive.hood.getPosition());
                 telemetry.addData("Servo gate Pos", drive.servoGate.getPosition());
+                telemetry.addData("Turret outtake mode", drive.turretOuttake.getMode().toString());
                 if(aimMode == AimMode.HIVE) {
                     telemetry.addLine(String.format(Locale.ROOT, "Turret Target X (in): %.2f, Y (in): %.2f",turretTargetXPos, turretTargetYPos));
                 }
@@ -346,14 +366,8 @@ public class Main extends LinearOpMode {
         //webCam.update();
         //webCam.displayAllDetectionTelemetry(alliance);
     }
-    private void updateColorSensor() {
-        colorSensorUpdateTimer = 0;
-        int color = colorSensor.getDetectedColor().ordinal();
-        if(color == 0 || color == 1 || color == 3) intakeMode = IntakeMode.NECTAR;
-        else intakeMode = IntakeMode.POLLEN;
-    }
 
-    private double hiveAimMode() {
+    private double hiveAimMode(PidControl pid, double x, double y) {
         /*hiveAimPid.setTarget(0);
         double rotate = hiveAimPid.calculate(drive.getOffsetAngleError(turretTargetXPos, turretTargetYPos));
         //double rotate = hiveAimPid.calculate(webCam.getBearing());
@@ -377,7 +391,10 @@ public class Main extends LinearOpMode {
 
         return rotate * 0.44;
         //return rotate;*/
-        return 0;
+        double turn = 0;
+        double error = drive.getTurretOffsetAngleError(x,y);
+        pid.setTarget(0);
+        return pid.calculate(error);
     }
 
     @TeleOp(name="Main TeleOp (BLUE)")

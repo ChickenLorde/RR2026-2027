@@ -61,6 +61,11 @@ public class Driver {
     double initYawDegrees;
     double initYawRadians;
 
+    //83.5
+
+
+    final double turretTicksPerRev = 22088;
+
     /* NOTES:
     * 500 ticks per wheel rotation
     * Distance between FL & BR wheels: 0.495m
@@ -116,6 +121,7 @@ public class Driver {
         //turret = hardwareMap.get(CRServo.class, "turret");
         turret = hardwareMap.get(CRServo.class, "turret");
         turret.setDirection(DcMotorSimple.Direction.FORWARD);
+        turretEncoder.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         turretEncoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
 
@@ -145,7 +151,7 @@ public class Driver {
         //backLeftMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         //frontRightMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        turretOuttake.setVelocityPIDFCoefficients(20,0,0,11.7);
+        //leftOuttake.setVelocityPIDFCoefficients(20,0,0,11.7);
         frontLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRightMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -167,12 +173,12 @@ public class Driver {
         pinpoint.resetPosAndIMU();
     }
 
-    public double getOffsetAngleError(double xInches, double yInches) {
-        double angle = pinpoint.getHeading(AngleUnit.RADIANS);
-        double targetAngle = Math.atan2(yInches - pinpoint.getPosY(DistanceUnit.INCH), xInches - pinpoint.getPosX(DistanceUnit.INCH));
+    public double getTurretOffsetAngleError(double xInches, double yInches) {
+        double angle = AngleUnit.normalizeRadians(-turretEncoder.getCurrentPosition() / turretTicksPerRev * Math.PI * 2);
+        double targetAngle = Math.atan2(yInches - pinpoint.getPosY(DistanceUnit.INCH), xInches - pinpoint.getPosX(DistanceUnit.INCH))- imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
 
         double error = AngleUnit.normalizeRadians(targetAngle - angle);
-        return -error;
+        return error;
     }
 
     public void easePower(DcMotor motor, double power, double deltaTime)
